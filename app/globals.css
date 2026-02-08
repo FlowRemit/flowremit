@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+:root {
+  --flow-green: #00ef8b;
+  --flow-blue: #0066ff;
+}
