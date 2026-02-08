@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id            String           @id @default(cuid())
+  walletAddress String           @unique @map("wallet_address")
+  name          String           @default("")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  contractors   Contractor[]
+  schedules     PayrollSchedule[]
+
+  @@map("companies")
+}
+
+model Contractor {
+  id            String    @id @default(cuid())
+  companyId     String    @map("company_id")
+  email         String
+  walletAddress String    @map("wallet_address")
+  monthlyAmount Float     @map("monthly_amount")
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments      Payment[]
+
+  @@unique([companyId, walletAddress])
+  @@map("contractors")
+}
+
+enum Frequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+}
+
+enum ScheduleStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+model PayrollSchedule {
+  id                  String            @id @default(cuid())
+  companyId           String            @map("company_id")
+  scheduleIdOnchain   Int?              @map("schedule_id_onchain")
+  executorTxId        Int?              @map("executor_tx_id")
+  keeperTxId          Int?              @map("keeper_tx_id")
+  frequency           Frequency
+  cronExpression      String            @map("cron_expression")
+  nextExecution       DateTime?         @map("next_execution")
+  status              ScheduleStatus    @default(ACTIVE)
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+  company             Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  payments            Payment[]
+  executions          ScheduleExecution[]
+
+  @@map("payroll_schedules")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Payment {
+  id            String          @id @default(cuid())
+  scheduleId    String          @map("schedule_id")
+  contractorId  String          @map("contractor_id")
+  amount        Float
+  status        PaymentStatus   @default(PENDING)
+  txHash        String?         @map("tx_hash")
+  executedAt    DateTime?       @map("executed_at")
+  failReason    String?         @map("fail_reason")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  schedule      PayrollSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  contractor    Contractor      @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+enum ExecutionStatus {
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+model ScheduleExecution {
+  id              String           @id @default(cuid())
+  scheduleId      String           @map("schedule_id")
+  status          ExecutionStatus
+  txHash          String?          @map("tx_hash")
+  successCount    Int              @default(0) @map("success_count")
+  failCount       Int              @default(0) @map("fail_count")
+  totalAmount     Float            @default(0) @map("total_amount")
+  executedAt      DateTime         @default(now()) @map("executed_at")
+  errorMessage    String?          @map("error_message")
+  schedule        PayrollSchedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@map("schedule_executions")
+}
